@@ -1,1 +1,1 @@
-[inputs: ["mix.exs"], line_length: 120]
+[inputs: ["mix.exs", "lib/**/*.ex"], line_length: 140]
