@@ -1,8 +1,6 @@
 defmodule ImmQueueDepManager.MixProject do
   use Mix.Project
 
-  # Mix loads the app's config before it evaluates this file
-  @channels :imm_queue |> Application.get_env(:queues_and_streams, [])
   @default_handler %{queue: :phoenix_pubsub, pub_sub: :phoenix_pubsub, logstream: :kafka}
 
   def project, do: [app: :imm_queue_dep_manager, version: "0.1.0", elixir: "~> 1.18", deps: deps()]
@@ -11,7 +9,9 @@ defmodule ImmQueueDepManager.MixProject do
   # runtime: false, or this app would still list a removed dependency as required at startup.
   # imm_queue starts whichever of them are present.
   defp deps do
-    @channels
+    # Mix loads the app's config before it evaluates this file
+    :imm_queue
+    |> Application.get_env(:queues_and_streams, [])
     |> Enum.map(&(&1[:handler] || @default_handler[&1[:type]]))
     |> Enum.flat_map(&handler_deps/1)
     |> Enum.uniq()
