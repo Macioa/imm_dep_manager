@@ -1,8 +1,31 @@
 defmodule ImmQueueDepManager.MixProject do
   use Mix.Project
 
+  # Mix loads the app's config before it evaluates this file
+  @channels :imm_queue |> Application.get_env(:queues_and_streams, [])
+  @default_handler %{queue: :phoenix_pubsub, pub_sub: :phoenix_pubsub, logstream: :kafka}
+
   def project, do: [app: :imm_queue_dep_manager, version: "0.1.0", elixir: "~> 1.18", deps: deps()]
   def application, do: []
 
-  defp deps, do: []
+  # runtime: false, or this app would still list a removed dependency as required at startup.
+  # imm_queue starts whichever of them are present.
+  defp deps do
+    @channels
+    |> Enum.map(&(&1[:handler] || @default_handler[&1[:type]]))
+    |> Enum.flat_map(&handler_deps/1)
+    |> Enum.uniq()
+    |> Enum.map(fn {name, requirement} -> {name, requirement, runtime: false} end)
+  end
+
+  defp handler_deps(:oban), do: [{:oban, "~> 2.19"}, {:jason, "~> 1.4"}]
+  defp handler_deps(:sqs), do: [{:broadway, "~> 1.2"}, {:broadway_sqs, "~> 1.0"}, {:req, "~> 0.5"}, {:jason, "~> 1.4"}]
+  defp handler_deps(:rabbitmq), do: [{:broadway, "~> 1.2"}, {:broadway_rabbitmq, "~> 0.8"}]
+
+  defp handler_deps(:google_pubsub),
+    do: [{:broadway, "~> 1.2"}, {:broadway_cloud_pub_sub, "~> 0.9 or ~> 1.0"}, {:goth, "~> 1.4"}, {:jason, "~> 1.4"}]
+
+  defp handler_deps(:kafka), do: [{:broadway, "~> 1.2"}, {:broadway_kafka, "~> 0.7"}]
+  # Unknown handlers are refused by imm_queue at startup
+  defp handler_deps(_), do: []
 end
