@@ -10,13 +10,16 @@ defmodule ImmQueueDepManager.MixProject do
   # imm_queue starts whichever of them are present.
   defp deps do
     # Mix loads the app's config before it evaluates this file
-    :imm_queue
-    |> Application.get_env(:queues_and_streams, [])
-    |> Enum.map(&(&1[:handler] || @default_handler[&1[:type]]))
-    |> Enum.flat_map(&handler_deps/1)
+    channels = Application.get_env(:imm_queue, :queues_and_streams, [])
+    handlers = Enum.map(channels, &(&1[:handler] || @default_handler[&1[:type]]))
+
+    (Enum.flat_map(handlers, &handler_deps/1) ++ Enum.flat_map(channels, &run_on_deps(&1[:run_on])))
     |> Enum.uniq()
     |> Enum.map(fn {name, requirement} -> {name, requirement, runtime: false} end)
   end
+
+  defp run_on_deps(:dedicated_phoenix), do: [{:dns_cluster, "~> 0.2"}]
+  defp run_on_deps(_), do: []
 
   defp handler_deps(:oban), do: [{:oban, "~> 2.19"}, {:jason, "~> 1.4"}]
   defp handler_deps(:sqs), do: [{:broadway, "~> 1.2"}, {:broadway_sqs, "~> 1.0"}, {:req, "~> 0.5"}, {:jason, "~> 1.4"}]
