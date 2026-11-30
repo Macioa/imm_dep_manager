@@ -1,14 +1,29 @@
 # ImmQueueDepManager
 
-Fetches the dependencies `imm_queue`'s config needs, and no others. Use both together:
+Fetches only the dependencies your [ImmQueue](https://github.com/Macioa/imm_queue) config uses.
+
+## Install
 
 ```elixir
-{:imm_queue, "~> 0.1"},
-{:imm_queue_dep_manager, github: "..."}
+# mix.exs
+{:imm_queue, github: "Macioa/imm_queue", branch: "master"},
+{:imm_queue_dep_manager, github: "Macioa/imm_queue_dep_manager", branch: "master"}
 ```
 
-After a handler change in the config: `mix deps.get`.
+## Use
 
-- Must be a git or path dependency. A Hex package's dependencies are fixed when published.
-- Reads `config.exs`, not `runtime.exs`.
-- `mix deps.clean --unused` deletes what the last config left behind.
+1. Change a queue in `config.exs`.
+2. `mix deps.get`
+
+```elixir
+[id: "emails", type: :queue, workers: [MyApp.SendEmail]]                   # fetches nothing
+[id: "emails", type: :queue, workers: [MyApp.SendEmail], handler: :oban]   # fetches oban
+```
+
+`mix.exs` doesn't change.
+
+## More
+
+- [How it works](docs/how_it_works.md)
+- [What each setting fetches](docs/packages.md)
+- [For LLMs](llms.txt)

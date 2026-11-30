@@ -1,0 +1,17 @@
+# ImmQueueDepManager
+
+> Elixir library with no runtime code. Its mix.exs reads the app's `config :imm_queue` and declares the packages it needs.
+
+## Rules
+
+- Always used with imm_queue. Add both to the app's mix.exs.
+- Git or path dependency only. Never publish to Hex.
+- Do not add handler packages (oban, broadway_*) to the app for ImmQueue.
+- Queues must be in config.exs, not runtime.exs.
+- After a config change: `mix deps.get`. To delete unused packages: `mix deps.clean --unused`.
+- New handler: add a `handler_deps/1` clause in mix.exs, and an optional dependency in imm_queue's mix.exs.
+
+## Docs
+
+- [How it works](docs/how_it_works.md)
+- [Packages](docs/packages.md)
