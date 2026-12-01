@@ -22,6 +22,7 @@ defmodule ImmQueueDepManager.MixProject do
   defp run_on_deps(_), do: []
 
   defp handler_deps(:oban), do: [{:oban, "~> 2.19"}, {:jason, "~> 1.4"}]
+  defp handler_deps(:ra), do: [{:ra, "~> 3.3"}]
   defp handler_deps(:sqs), do: [{:broadway, "~> 1.2"}, {:broadway_sqs, "~> 1.0"}, {:req, "~> 0.5"}, {:jason, "~> 1.4"}]
   defp handler_deps(:rabbitmq), do: [{:broadway, "~> 1.2"}, {:broadway_rabbitmq, "~> 0.8"}]
 
