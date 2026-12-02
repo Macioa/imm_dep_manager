@@ -11,11 +11,20 @@ defmodule ImmQueueDepManager.MixProject do
   defp deps do
     # Mix loads the app's config before it evaluates this file
     channels = Application.get_env(:imm_queue, :queues_and_streams, [])
-    handlers = Enum.map(channels, &(&1[:handler] || @default_handler[&1[:type]]))
+    handlers = Enum.map(channels, &handler/1)
 
     (Enum.flat_map(handlers, &handler_deps/1) ++ Enum.flat_map(channels, &run_on_deps(&1[:run_on])))
     |> Enum.uniq()
     |> Enum.map(fn {name, requirement} -> {name, requirement, runtime: false} end)
+  end
+
+  # Clustered phoenix_pubsub entries are copied to several servers, with ra
+  defp handler(entry) do
+    delivery = entry[:delivery] || []
+
+    if entry[:type] != :logstream and entry[:handler] in [nil, :phoenix_pubsub] and entry[:run_on] == :cluster and delivery[:durability] != :memory,
+      do: :ra,
+      else: entry[:handler] || @default_handler[entry[:type]]
   end
 
   defp run_on_deps(:dedicated_phoenix), do: [{:dns_cluster, "~> 0.2"}]
