@@ -1,4 +1,4 @@
-# ImmQueueDepManager
+# ImmDepManager
 
 > Elixir library with no runtime code. Its mix.exs reads the app's `config :imm_queue` and declares the packages it needs.
 

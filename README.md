@@ -1,4 +1,4 @@
-# ImmQueueDepManager
+# ImmDepManager
 
 Fetches only the dependencies your [ImmQueue](https://github.com/Macioa/imm_queue) config uses.
 
@@ -7,7 +7,7 @@ Fetches only the dependencies your [ImmQueue](https://github.com/Macioa/imm_queu
 ```elixir
 # mix.exs
 {:imm_queue, github: "Macioa/imm_queue", branch: "master"},
-{:imm_queue_dep_manager, github: "Macioa/imm_queue_dep_manager", branch: "master"}
+{:imm_dep_manager, github: "Macioa/imm_dep_manager", branch: "master"}
 ```
 
 ## Use
