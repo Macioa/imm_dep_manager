@@ -66,6 +66,19 @@ defmodule ImmDepManager.DepsTest do
       assert declared(@packages, [{"IMM_DEP_PACKAGES", "plug,jason"}]) == MapSet.new([:plug, :jason])
     end
 
+    test "packages grouped by app declare the same packages, each once" do
+      grouped =
+        ~s(config :imm_dep_manager, packages: [my_app: [{:jason, "~> 1.4"}, {:req, "~> 0.5"}], my_app_web: [{:plug, "~> 1.16"}, {:jason, "~> 1.4"}]]\n)
+
+      assert declared(grouped) == MapSet.new([:jason, :plug, :req])
+      assert declared(grouped, [{"IMM_DEP_PACKAGES", "plug"}]) == MapSet.new([:plug])
+    end
+
+    test "a package with options only is one package, not a group" do
+      config = ~s(config :imm_dep_manager, packages: [{:jason, "~> 1.4"}, {:my_lib, path: "../my_lib"}]\n)
+      assert :my_lib in declared(config)
+    end
+
     test "an empty selection (\",\") declares no package" do
       assert declared(@packages, [{"IMM_DEP_PACKAGES", ","}]) == MapSet.new()
     end

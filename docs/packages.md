@@ -16,6 +16,8 @@ Each brings its own dependencies. Versions are in [mix.exs](../mix.exs).
 ## App packages
 
 `config :imm_dep_manager, packages: [{:phoenix, "~> 1.8"}, ...]` declares those packages for the app.
+They can be grouped by app, which tells imm_release_manager which app declares each one:
+`packages: [my_app: [{:ecto_sql, "~> 3.13"}], my_app_web: [{:phoenix, "~> 1.8"}]]`.
 All of them are declared, unless `IMM_DEP_PACKAGES` names some (set by imm_release_manager for one
 component's build): then only those are fetched and compiled. `IMM_DEP_PACKAGES=","` declares none.
 

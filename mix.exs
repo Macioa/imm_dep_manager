@@ -28,13 +28,33 @@ defmodule ImmDepManager.MixProject do
   # so its build fetches and compiles only those. No package at all is "," (Windows drops
   # an empty variable).
   defp packages do
-    all = Application.get_env(:imm_dep_manager, :packages, [])
+    all = :imm_dep_manager |> Application.get_env(:packages, []) |> flat()
 
     case System.get_env("IMM_DEP_PACKAGES") do
       nil -> all
       names -> Enum.filter(all, &(Atom.to_string(elem(&1, 0)) in String.split(names, ",", trim: true)))
     end
   end
+
+  # Options a dependency can carry: {:app, github: ...} is one package, not a group
+  @dep_options ~w(git github path branch tag ref submodules sparse depth only runtime override optional app env compile manager system_env targets hex repo organization)a
+
+  # packages: [{:phoenix, "~> 1.8"}, ...], or grouped by app, which tells imm_release_manager
+  # which app declares each package: packages: [my_app: [{:ecto_sql, "~> 3.13"}], my_app_web: [...]]
+  # The first declaration of a package wins.
+  defp flat(packages) do
+    if grouped?(packages),
+      do: packages |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq_by(&elem(&1, 0)),
+      else: packages
+  end
+
+  defp grouped?([_ | _] = packages), do: Enum.all?(packages, &group?/1)
+  defp grouped?(_), do: false
+
+  defp group?({app, [_ | _] = deps}) when is_atom(app),
+    do: Enum.all?(deps, &(is_tuple(&1) and tuple_size(&1) in [2, 3] and elem(&1, 0) not in @dep_options))
+
+  defp group?(_), do: false
 
   # Clustered phoenix_pubsub entries are copied to several servers, with ra
   defp handler(entry) do
