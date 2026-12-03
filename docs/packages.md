@@ -12,3 +12,10 @@
 | `handler: :kafka`, `type: :logstream` | `broadway`, `broadway_kafka` |
 
 Each brings its own dependencies. Versions are in [mix.exs](../mix.exs).
+
+## App packages
+
+`config :imm_dep_manager, packages: [{:phoenix, "~> 1.8"}, ...]` declares those packages for the app.
+All of them are declared, unless `IMM_DEP_PACKAGES` names some (set by imm_release_manager for one
+component's build): then only those are fetched and compiled. `IMM_DEP_PACKAGES=","` declares none.
+

@@ -1,0 +1,78 @@
+defmodule ImmDepManager.DepsTest do
+  # Each case writes a throwaway host app whose config.exs drives this library's mix.exs,
+  # then reads the packages Mix sees with `mix deps`. Nothing is fetched.
+  use ExUnit.Case, async: true
+
+  @root Path.expand("..", __DIR__)
+
+  defp declared(config, env \\ []) do
+    dir = Path.join(System.tmp_dir!(), "imm_dep_manager_#{System.unique_integer([:positive])}")
+    File.mkdir_p!(Path.join(dir, "config"))
+    File.write!(Path.join(dir, "mix.exs"), mix_exs())
+    File.write!(Path.join(dir, "config/config.exs"), "import Config\n" <> config)
+    {out, 0} = mix(["deps"], cd: dir, env: env, stderr_to_stdout: true)
+    File.rm_rf!(dir)
+
+    out
+    |> String.split("\n")
+    |> Enum.flat_map(&dep_name/1)
+    |> Enum.reject(&(&1 == :imm_dep_manager))
+    |> MapSet.new()
+  end
+
+  defp dep_name("* " <> rest), do: [rest |> String.split(" ") |> hd() |> String.to_atom()]
+  defp dep_name(_), do: []
+
+  defp mix_exs do
+    """
+    defmodule Host.MixProject do
+      use Mix.Project
+      def project, do: [app: :host, version: "0.1.0", deps: [{:imm_dep_manager, path: #{inspect(@root)}}]]
+    end
+    """
+  end
+
+  defp mix(args, opts) do
+    case :os.type() do
+      {:win32, _} -> System.cmd("cmd", ["/c", "mix" | args], opts)
+      _ -> System.cmd("mix", args, opts)
+    end
+  end
+
+  @packages ~s(config :imm_dep_manager, packages: [{:jason, "~> 1.4"}, {:plug, "~> 1.16"}, {:req, "~> 0.5"}]\n)
+
+  describe "queues (unchanged)" do
+    test "no config declares nothing" do
+      assert declared("") == MapSet.new()
+    end
+
+    test "queue handlers declare their packages" do
+      assert declared(~s(config :imm_queue, queues_and_streams: [[id: "e", type: :queue, handler: :oban]])) ==
+               MapSet.new([:oban, :jason])
+    end
+
+    test "clustered pubsub declares ra; dedicated_phoenix declares dns_cluster" do
+      config = ~s(config :imm_queue, queues_and_streams: [[id: "e", type: :queue, run_on: :cluster], [id: "f", type: :queue, run_on: :dedicated_phoenix]])
+      assert declared(config) == MapSet.new([:ra, :dns_cluster])
+    end
+  end
+
+  describe "packages" do
+    test "every package by default (dev, full server)" do
+      assert declared(@packages) == MapSet.new([:jason, :plug, :req])
+    end
+
+    test "IMM_DEP_PACKAGES declares only those (one component's build)" do
+      assert declared(@packages, [{"IMM_DEP_PACKAGES", "plug,jason"}]) == MapSet.new([:plug, :jason])
+    end
+
+    test "an empty selection (\",\") declares no package" do
+      assert declared(@packages, [{"IMM_DEP_PACKAGES", ","}]) == MapSet.new()
+    end
+
+    test "queue packages still come with their queues" do
+      config = @packages <> ~s(config :imm_queue, queues_and_streams: [[id: "e", type: :queue, handler: :oban]])
+      assert declared(config, [{"IMM_DEP_PACKAGES", "plug"}]) == MapSet.new([:plug, :oban, :jason])
+    end
+  end
+end

@@ -13,9 +13,27 @@ defmodule ImmDepManager.MixProject do
     channels = Application.get_env(:imm_queue, :queues_and_streams, [])
     handlers = Enum.map(channels, &handler/1)
 
-    (Enum.flat_map(handlers, &handler_deps/1) ++ Enum.flat_map(channels, &run_on_deps(&1[:run_on])))
-    |> Enum.uniq()
-    |> Enum.map(fn {name, requirement} -> {name, requirement, runtime: false} end)
+    queue_deps =
+      (Enum.flat_map(handlers, &handler_deps/1) ++ Enum.flat_map(channels, &run_on_deps(&1[:run_on])))
+      |> Enum.uniq()
+      |> Enum.map(fn {name, requirement} -> {name, requirement, runtime: false} end)
+
+    # A package the app declares itself wins over the same queue package
+    packages = packages()
+    Enum.reject(queue_deps, &List.keymember?(packages, elem(&1, 0), 0)) ++ packages
+  end
+
+  # The app's packages (config :imm_dep_manager, packages: [...]), all of them by default.
+  # imm_release_manager sets IMM_DEP_PACKAGES to the packages one component's code reaches,
+  # so its build fetches and compiles only those. No package at all is "," (Windows drops
+  # an empty variable).
+  defp packages do
+    all = Application.get_env(:imm_dep_manager, :packages, [])
+
+    case System.get_env("IMM_DEP_PACKAGES") do
+      nil -> all
+      names -> Enum.filter(all, &(Atom.to_string(elem(&1, 0)) in String.split(names, ",", trim: true)))
+    end
   end
 
   # Clustered phoenix_pubsub entries are copied to several servers, with ra
