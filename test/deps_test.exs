@@ -5,11 +5,12 @@ defmodule ImmDepManager.DepsTest do
 
   @root Path.expand("..", __DIR__)
 
-  defp declared(config, env \\ []) do
+  defp declared(config, env \\ [], env_configs \\ %{}) do
     dir = Path.join(System.tmp_dir!(), "imm_dep_manager_#{System.unique_integer([:positive])}")
     File.mkdir_p!(Path.join(dir, "config"))
     File.write!(Path.join(dir, "mix.exs"), mix_exs())
     File.write!(Path.join(dir, "config/config.exs"), "import Config\n" <> config)
+    Enum.each(env_configs, fn {name, body} -> File.write!(Path.join(dir, "config/#{name}.exs"), "import Config\n" <> body) end)
     {out, 0} = mix(["deps"], cd: dir, env: env, stderr_to_stdout: true)
     File.rm_rf!(dir)
 
@@ -86,6 +87,53 @@ defmodule ImmDepManager.DepsTest do
     test "queue packages still come with their queues" do
       config = @packages <> ~s(config :imm_queue, queues_and_streams: [[id: "e", type: :queue, handler: :oban]])
       assert declared(config, [{"IMM_DEP_PACKAGES", "plug"}]) == MapSet.new([:plug, :oban, :jason])
+    end
+  end
+
+  describe "process_on" do
+    @imports ~S|
+import_config "#{config_env()}.exs"
+|
+    @envs %{"dev" => "", "test" => "", "prod" => ""}
+
+    defp shaken(queues, prod) do
+      config = ~s(config :imm_queue, queues_and_streams: #{queues}) <> @imports
+      declared(config, [{"MIX_ENV", "prod"}], Map.put(@envs, "prod", ~s(config :imm_queue, process_on: #{prod})))
+    end
+
+    @sqs ~s([[id: "orders", type: :queue, handler: :sqs]])
+    @pubsub ~s([[id: "orders", type: :queue, handler: :google_pubsub]])
+
+    test "absent: dev keeps the server packages" do
+      config = ~s(config :imm_queue, queues_and_streams: #{@sqs}) <> @imports
+      assert declared(config, [], @envs) == MapSet.new([:broadway, :broadway_sqs, :req, :jason])
+    end
+
+    test "sqs on lambda drops broadway, keeps req and jason" do
+      assert shaken(@sqs, "[orders: :lambda]") == MapSet.new([:req, :jason])
+    end
+
+    test "google_pubsub on cloud_run keeps goth and adds bandit and plug" do
+      assert shaken(@pubsub, "[orders: :cloud_run]") == MapSet.new([:goth, :req, :jason, :bandit, :plug])
+    end
+
+    test "one channel still on the server keeps broadway" do
+      queues = ~s([[id: "orders", type: :queue, handler: :sqs], [id: "mail", type: :queue, handler: :sqs]])
+      assert shaken(queues, "[orders: :lambda]") == MapSet.new([:broadway, :broadway_sqs, :req, :jason])
+    end
+
+    test "explicit server keeps broadway" do
+      assert shaken(@sqs, "[orders: :server]") == MapSet.new([:broadway, :broadway_sqs, :req, :jason])
+    end
+
+    test "only the prod config shakes; dev with the same files keeps broadway" do
+      config = ~s(config :imm_queue, queues_and_streams: #{@sqs}) <> @imports
+      envs = Map.put(@envs, "prod", "config :imm_queue, process_on: [orders: :lambda]")
+      assert declared(config, [], envs) == MapSet.new([:broadway, :broadway_sqs, :req, :jason])
+    end
+
+    test "lambda on a non-broker handler adds req and jason" do
+      assert shaken(~s([[id: "orders", type: :queue, handler: :oban]]), "[orders: :lambda]") == MapSet.new([:oban, :req, :jason])
     end
   end
 end

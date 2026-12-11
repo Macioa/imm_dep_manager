@@ -11,10 +11,16 @@ defmodule ImmDepManager.MixProject do
   defp deps do
     # Mix loads the app's config before it evaluates this file
     channels = Application.get_env(:imm_queue, :queues_and_streams, [])
-    handlers = Enum.map(channels, &handler/1)
+    # config/<env>.exs (imported by config.exs) sets it per MIX_ENV; unlisted channels run on the server
+    process_on = Application.get_env(:imm_queue, :process_on, [])
+    placed = Enum.map(channels, &{handler(&1), placement(&1, process_on)})
 
     queue_deps =
-      (Enum.flat_map(handlers, &handler_deps/1) ++ Enum.flat_map(channels, &run_on_deps(&1[:run_on])))
+      (placed |> Enum.group_by(&elem(&1, 0), &elem(&1, 1)) |> Enum.flat_map(&placed_deps/1)) ++
+        Enum.flat_map(placed, &process_on_deps(elem(&1, 1))) ++ Enum.flat_map(channels, &run_on_deps(&1[:run_on]))
+
+    queue_deps =
+      queue_deps
       |> Enum.uniq()
       |> Enum.map(fn {name, requirement} -> {name, requirement, runtime: false} end)
 
@@ -60,10 +66,31 @@ defmodule ImmDepManager.MixProject do
   defp handler(entry) do
     delivery = entry[:delivery] || []
 
-    if entry[:type] != :logstream and entry[:handler] in [nil, :phoenix_pubsub] and entry[:run_on] == :cluster and delivery[:durability] != :memory,
-      do: :ra,
-      else: entry[:handler] || @default_handler[entry[:type]]
+    if entry[:type] != :logstream and entry[:handler] in [nil, :phoenix_pubsub] and entry[:run_on] == :cluster and
+         delivery[:durability] != :memory,
+       do: :ra,
+       else: entry[:handler] || @default_handler[entry[:type]]
   end
+
+  # process_on: [orders: :lambda]; queue ids are strings in queues_and_streams
+  defp placement(entry, process_on) do
+    id = to_string(entry[:id])
+    Enum.find_value(process_on, :server, fn {key, place} -> to_string(key) == id && place end)
+  end
+
+  defp process_on_deps(:lambda), do: [{:req, "~> 0.5"}, {:jason, "~> 1.4"}]
+  defp process_on_deps(:cloud_run), do: [{:bandit, "~> 1.6"}, {:plug, "~> 1.16"}, {:jason, "~> 1.4"}]
+  defp process_on_deps(_), do: []
+
+  # A broker whose channels all run off the server (functions consume) keeps only its publish client
+  defp placed_deps({handler, places}) do
+    if handler in [:sqs, :google_pubsub] and Enum.all?(places, &(&1 != :server)),
+      do: publish_deps(handler),
+      else: handler_deps(handler)
+  end
+
+  defp publish_deps(:sqs), do: [{:req, "~> 0.5"}, {:jason, "~> 1.4"}]
+  defp publish_deps(:google_pubsub), do: [{:goth, "~> 1.4"}, {:req, "~> 0.5"}, {:jason, "~> 1.4"}]
 
   defp run_on_deps(:dedicated_phoenix), do: [{:dns_cluster, "~> 0.2"}]
   defp run_on_deps(_), do: []
