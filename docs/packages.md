@@ -10,9 +10,9 @@
 | `handler: :rabbitmq` | `broadway`, `broadway_rabbitmq` |
 | `handler: :google_pubsub` | `broadway`, `broadway_cloud_pub_sub`, `goth`, `jason` |
 | `handler: :kafka`, `type: :logstream` | `broadway`, `broadway_kafka` |
-| `process_on: [id: :lambda]` (config/<env>.exs) | `req`, `jason` |
-| `process_on: [id: :cloud_run]` (config/<env>.exs) | `bandit`, `plug`, `jason` |
-| `:sqs`, every channel off the server | `req`, `jason` (no `broadway*`) |
+| `process_on: [id: :lambda]` (the env's config) | `req`, `jason` |
+| `process_on: [id: :cloud_run]` (the env's config) | `bandit`, `plug`, `jason` |
+| `:sqs`, every channel off the server | `req`, `jason`, `aws_credentials` (no `broadway*`) |
 | `:google_pubsub`, every channel off the server | `goth`, `req`, `jason` (no `broadway*`) |
 
 `process_on` is read from the config for the current `MIX_ENV`, so `MIX_ENV=prod mix deps.get` can fetch fewer packages than dev. Unlisted channels run on the server.

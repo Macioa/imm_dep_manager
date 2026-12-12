@@ -11,7 +11,7 @@ defmodule ImmDepManager.MixProject do
   defp deps do
     # Mix loads the app's config before it evaluates this file
     channels = Application.get_env(:imm_queue, :queues_and_streams, [])
-    # config/<env>.exs (imported by config.exs) sets it per MIX_ENV; unlisted channels run on the server
+    # The env config (imported by config.exs) sets it per MIX_ENV; unlisted channels run on the server
     process_on = Application.get_env(:imm_queue, :process_on, [])
     placed = Enum.map(channels, &{handler(&1), placement(&1, process_on)})
 
@@ -89,7 +89,7 @@ defmodule ImmDepManager.MixProject do
       else: handler_deps(handler)
   end
 
-  defp publish_deps(:sqs), do: [{:req, "~> 0.5"}, {:jason, "~> 1.4"}]
+  defp publish_deps(:sqs), do: [{:req, "~> 0.5"}, {:jason, "~> 1.4"}, {:aws_credentials, "~> 1.0"}]
   defp publish_deps(:google_pubsub), do: [{:goth, "~> 1.4"}, {:req, "~> 0.5"}, {:jason, "~> 1.4"}]
 
   defp run_on_deps(:dedicated_phoenix), do: [{:dns_cluster, "~> 0.2"}]

@@ -109,8 +109,8 @@ import_config "#{config_env()}.exs"
       assert declared(config, [], @envs) == MapSet.new([:broadway, :broadway_sqs, :req, :jason])
     end
 
-    test "sqs on lambda drops broadway, keeps req and jason" do
-      assert shaken(@sqs, "[orders: :lambda]") == MapSet.new([:req, :jason])
+    test "sqs on lambda drops broadway, keeps what publishing needs" do
+      assert shaken(@sqs, "[orders: :lambda]") == MapSet.new([:req, :jason, :aws_credentials])
     end
 
     test "google_pubsub on cloud_run keeps goth and adds bandit and plug" do
