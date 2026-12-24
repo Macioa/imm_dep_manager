@@ -113,6 +113,13 @@ import_config "#{config_env()}.exs"
       assert shaken(@sqs, "[orders: :lambda]") == MapSet.new([:req, :jason, :aws_credentials])
     end
 
+    test "service_bus keeps its packages on a container app" do
+      bus = ~s([[id: "orders", type: :queue, handler: :service_bus]])
+      packages = MapSet.new([:broadway, :amqp10_client, :req])
+      assert shaken(bus, "[orders: :container_app]") == packages
+      assert shaken(bus, "[]") == packages
+    end
+
     test "google_pubsub on cloud_run keeps goth and adds bandit and plug" do
       assert shaken(@pubsub, "[orders: :cloud_run]") == MapSet.new([:goth, :req, :jason, :bandit, :plug])
     end
