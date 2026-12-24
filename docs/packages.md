@@ -9,6 +9,7 @@
 | `handler: :sqs` | `broadway`, `broadway_sqs`, `req`, `jason` |
 | `handler: :rabbitmq` | `broadway`, `broadway_rabbitmq` |
 | `handler: :google_pubsub` | `broadway`, `broadway_cloud_pub_sub`, `goth`, `jason` |
+| `handler: :service_bus`, on servers or a container app | `broadway`, `amqp10_client`, `req` |
 | `handler: :kafka`, `type: :logstream` | `broadway`, `broadway_kafka` |
 | `process_on: [id: :lambda]` (the env's config) | `req`, `jason` |
 | `process_on: [id: :cloud_run]` (the env's config) | `bandit`, `plug`, `jason` |

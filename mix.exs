@@ -3,7 +3,7 @@ defmodule ImmDepManager.MixProject do
 
   @default_handler %{queue: :phoenix_pubsub, pub_sub: :phoenix_pubsub, logstream: :kafka}
 
-  def project, do: [app: :imm_dep_manager, version: "0.0.2", elixir: "~> 1.18", deps: deps()]
+  def project, do: [app: :imm_dep_manager, version: "0.0.3", elixir: "~> 1.18", deps: deps()]
   def application, do: []
 
   # runtime: false, or this app would still list a removed dependency as required at startup.
@@ -103,6 +103,8 @@ defmodule ImmDepManager.MixProject do
   defp handler_deps(:google_pubsub),
     do: [{:broadway, "~> 1.2"}, {:broadway_cloud_pub_sub, "~> 0.9 or ~> 1.0"}, {:goth, "~> 1.4"}, {:jason, "~> 1.4"}]
 
+  # On a container app the worker takes its messages itself, so this is all of them wherever they run
+  defp handler_deps(:service_bus), do: [{:broadway, "~> 1.2"}, {:amqp10_client, "~> 4.3"}, {:req, "~> 0.5"}]
   defp handler_deps(:kafka), do: [{:broadway, "~> 1.2"}, {:broadway_kafka, "~> 0.7"}]
   # Unknown handlers are refused by imm_queue at startup
   defp handler_deps(_), do: []
